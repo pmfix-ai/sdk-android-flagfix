@@ -1,5 +1,6 @@
 package com.pmfixagency.eloko.android
 
+import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -11,6 +12,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.pmfixagency.eloko.kotlin.Connectivity
 import com.pmfixagency.eloko.kotlin.FileEventStorage
 import com.pmfixagency.eloko.kotlin.ElokoClient
+import com.pmfixagency.eloko.kotlin.ElokoSurveys
 import java.io.File
 
 /**
@@ -22,6 +24,8 @@ class ElokoAndroidSession(
     clientKey: String,
     apiHost: String,
     defaultFlags: Map<String, Any?> = emptyMap(),
+    /** Questionnaires in-app : `null` = désactivés. */
+    surveyOptions: SurveyOptions? = null,
 ) {
     private val appContext = context.applicationContext
     private val connectivity = AndroidConnectivity(appContext)
@@ -34,20 +38,37 @@ class ElokoAndroidSession(
         defaultFlags = defaultFlags,
     )
     private var stopConnectivity: (() -> Unit)? = null
+
+    /** Moteur des questionnaires, si `surveyOptions` est fourni (mode headless possible via `onSurvey`). */
+    val surveys: ElokoSurveys? = surveyOptions?.let { ElokoSurveys(client, platform = "ANDROID", locale = it.locale) }
+    private val presenter: ElokoSurveyPresenter? = surveyOptions?.takeIf { it.dialog }?.let { options ->
+        ElokoSurveyPresenter(
+            appContext as Application,
+            surveys!!,
+            locale = options.locale,
+            trackActivities = options.trackActivities,
+        )
+    }
     private val lifecycle = object : DefaultLifecycleObserver {
         override fun onStop(owner: LifecycleOwner) {
             client.flush()
         }
 
         override fun onStart(owner: LifecycleOwner) {
-            client.refreshFlags()
-            client.flush()
+            SurveyIO.execute {
+                client.refreshFlags()
+                client.flush()
+                surveys?.refresh()
+            }
         }
     }
 
     fun start() {
         client.start()
         stopConnectivity = connectivity.observe { online -> client.setOnline(online) }
+        surveys?.start()
+        presenter?.start()
+        surveys?.refresh()
         ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycle)
     }
 
@@ -55,9 +76,21 @@ class ElokoAndroidSession(
         ProcessLifecycleOwner.get().lifecycle.removeObserver(lifecycle)
         stopConnectivity?.invoke()
         stopConnectivity = null
+        presenter?.stop()
+        surveys?.stop()
         client.shutdown()
     }
 }
+
+/**
+ * @param dialog affiche le dialogue Eloko ; `false` = rendu par l'application via `surveys.onSurvey`.
+ * @param trackActivities utilise le nom de l'activité au premier plan comme écran courant.
+ */
+data class SurveyOptions(
+    val locale: String? = null,
+    val dialog: Boolean = true,
+    val trackActivities: Boolean = true,
+)
 
 class AndroidConnectivity(context: Context) : Connectivity {
     private val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
