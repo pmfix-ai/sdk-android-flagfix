@@ -1,4 +1,4 @@
-package sn.pmfix.flagfix.android
+package com.pmfixagency.eloko.android
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -8,16 +8,16 @@ import android.net.NetworkRequest
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import sn.pmfix.flagfix.kotlin.Connectivity
-import sn.pmfix.flagfix.kotlin.FileEventStorage
-import sn.pmfix.flagfix.kotlin.FlagFixClient
+import com.pmfixagency.eloko.kotlin.Connectivity
+import com.pmfixagency.eloko.kotlin.FileEventStorage
+import com.pmfixagency.eloko.kotlin.ElokoClient
 import java.io.File
 
 /**
  * Branche le client Kotlin sur Android : disque, réseau, passage en arrière-plan.
  * La clé est une clé client. `start` et `flush` bloquent : ne pas les appeler sur le thread UI.
  */
-class FlagFixAndroidSession(
+class ElokoAndroidSession(
     context: Context,
     clientKey: String,
     apiHost: String,
@@ -25,11 +25,11 @@ class FlagFixAndroidSession(
 ) {
     private val appContext = context.applicationContext
     private val connectivity = AndroidConnectivity(appContext)
-    val client: FlagFixClient = FlagFixClient(
+    val client: ElokoClient = ElokoClient(
         sdkKey = clientKey,
         apiHost = apiHost,
         mode = "client",
-        storage = FileEventStorage(File(appContext.filesDir, "flagfix/session.json")),
+        storage = FileEventStorage(File(appContext.filesDir, "eloko/session.json")),
         connectivity = connectivity,
         defaultFlags = defaultFlags,
     )
