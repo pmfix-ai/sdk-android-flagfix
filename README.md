@@ -64,3 +64,21 @@ Hors ligne, la file reste dans `session.json`. Au retour du réseau, `setOnline(
 Il ajoute le disque, la connectivité et le cycle de vie. Il ne calcule pas les flags en local et n’ouvre pas de flux SSE. Le snapshot de flags n’est pas écrit sur disque. Au prochain `start`, les flags viennent de la gateway.
 
 Le client Kotlin nu reste le bon choix pour un service JVM. Voir [sdk-kotlin-eloko](https://github.com/pmfix-ai/sdk-kotlin-flagfix).
+
+## Questionnaires in-app
+
+```kotlin
+val session = ElokoAndroidSession(
+    context = this,
+    clientKey = "…",
+    apiHost = "https://api.eloko.app",
+    surveyOptions = SurveyOptions(locale = "fr"),
+)
+// start() fait des appels réseau : hors du thread UI
+Executors.newSingleThreadExecutor().execute { session.start() }
+```
+
+- Le dialogue Eloko (`ElokoSurveyDialog`, vues natives, sans ressources XML) s’affiche dans l’activité au premier plan : une question par étape, consentement à la fin si la campagne le demande, fr / en / ar (RTL).
+- L’écran courant est le nom de l’activité (`MainActivity`, `CheckoutActivity`…), comparé aux motifs « pages » de la diffusion. Avec Compose ou des fragments : `SurveyOptions(trackActivities = false)` puis `session.surveys?.setScreen("Checkout")`.
+- Rendu maison : `SurveyOptions(dialog = false)` puis `session.surveys?.onSurvey { prompt -> … }` (voir le SDK Kotlin).
+- Les questionnaires sont rechargés à chaque retour de l’application au premier plan.
